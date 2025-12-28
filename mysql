@@ -1,0 +1,221 @@
+-- ==========================================
+-- MySQL Employee Management Project (Pakistani Names)
+-- Includes 5 tables, sample data, and 20 complex queries
+-- ==========================================
+
+-- ==========================================
+-- 1. Create Tables
+-- ==========================================
+
+CREATE TABLE Department (
+    department_id INT PRIMARY KEY,
+    department_name VARCHAR(50),
+    manager_id INT
+);
+
+CREATE TABLE Employee (
+    emp_id INT PRIMARY KEY,
+    first_name VARCHAR(50),
+    last_name VARCHAR(50),
+    department_id INT,
+    salary DECIMAL(10,2),
+    hire_date DATE,
+    FOREIGN KEY (department_id) REFERENCES Department(department_id)
+);
+
+CREATE TABLE Project (
+    project_id INT PRIMARY KEY,
+    project_name VARCHAR(100),
+    start_date DATE,
+    end_date DATE,
+    budget DECIMAL(15,2)
+);
+
+CREATE TABLE Employee_Project (
+    emp_id INT,
+    project_id INT,
+    hours_worked INT,
+    PRIMARY KEY(emp_id, project_id),
+    FOREIGN KEY(emp_id) REFERENCES Employee(emp_id),
+    FOREIGN KEY(project_id) REFERENCES Project(project_id)
+);
+
+CREATE TABLE Performance (
+    emp_id INT,
+    review_date DATE,
+    rating INT,
+    PRIMARY KEY(emp_id, review_date),
+    FOREIGN KEY(emp_id) REFERENCES Employee(emp_id)
+);
+
+-- ==========================================
+-- 2. Insert Sample Data
+-- ==========================================
+
+-- Departments
+INSERT INTO Department VALUES 
+(1, 'HR', 101),
+(2, 'Finance', 102),
+(3, 'IT', 103),
+(4, 'Marketing', 104);
+
+-- Employees (Pakistani Names)
+INSERT INTO Employee VALUES
+(101, 'Ahmed', 'Khan', 1, 60000, '2020-01-15'),
+(102, 'Ayesha', 'Malik', 2, 75000, '2019-03-22'),
+(103, 'Bilal', 'Ahmed', 3, 90000, '2018-07-10'),
+(104, 'Fatima', 'Hussain', 3, 85000, '2021-05-18'),
+(105, 'Omar', 'Rashid', 4, 50000, '2020-09-30'),
+(106, 'Sara', 'Shah', 2, 72000, '2019-11-12'),
+(107, 'Hassan', 'Iqbal', 3, 88000, '2022-01-05');
+
+-- Projects
+INSERT INTO Project VALUES
+(201, 'Website Redesign', '2023-01-01', '2023-06-30', 120000),
+(202, 'Mobile App Development', '2023-02-15', '2023-08-15', 150000),
+(203, 'CRM Integration', '2023-03-01', '2023-09-30', 100000),
+(204, 'Marketing Campaign', '2023-04-01', '2023-07-31', 80000);
+
+-- Employee_Project (many-to-many)
+INSERT INTO Employee_Project VALUES
+(101, 201, 120),
+(103, 201, 150),
+(104, 202, 200),
+(102, 203, 80),
+(106, 203, 90),
+(105, 204, 60),
+(107, 202, 150),
+(103, 202, 120);
+
+-- Performance Reviews
+INSERT INTO Performance VALUES
+(101, '2023-01-31', 8),
+(102, '2023-02-28', 9),
+(103, '2023-03-31', 7),
+(104, '2023-04-30', 9),
+(105, '2023-05-31', 6),
+(106, '2023-06-30', 8),
+(107, '2023-07-31', 7);
+
+-- ==========================================
+-- 3. 20 Complex Queries
+-- ==========================================
+
+-- 1. Employees with salary above average
+SELECT * FROM Employee 
+WHERE salary > (SELECT AVG(salary) FROM Employee);
+
+-- 2. Total salary by department
+SELECT d.department_name, SUM(e.salary) AS total_salary
+FROM Employee e
+JOIN Department d ON e.department_id = d.department_id
+GROUP BY d.department_name;
+
+-- 3. Employees working on more than 2 projects
+SELECT emp_id, COUNT(project_id) AS project_count
+FROM Employee_Project
+GROUP BY emp_id
+HAVING project_count > 2;
+
+-- 4. Employees and their current projects
+SELECT e.first_name, e.last_name, p.project_name
+FROM Employee e
+JOIN Employee_Project ep ON e.emp_id = ep.emp_id
+JOIN Project p ON ep.project_id = p.project_id;
+
+-- 5. Departments without any employees
+SELECT * FROM Department d
+WHERE d.department_id NOT IN (SELECT department_id FROM Employee);
+
+-- 6. Highest salary in each department
+SELECT department_id, first_name, last_name, salary
+FROM Employee e1
+WHERE salary = (SELECT MAX(salary) FROM Employee e2 
+                WHERE e1.department_id = e2.department_id);
+
+-- 7. Count employees with rating > 8
+SELECT COUNT(*) AS high_performers
+FROM Performance
+WHERE rating > 8;
+
+-- 8. Projects with total hours worked
+SELECT p.project_name, SUM(ep.hours_worked) AS total_hours
+FROM Project p
+JOIN Employee_Project ep ON p.project_id = ep.project_id
+GROUP BY p.project_name;
+
+-- 9. Employees who never worked on any project
+SELECT * FROM Employee
+WHERE emp_id NOT IN (SELECT emp_id FROM Employee_Project);
+
+-- 10. Employees with salary above average in their department
+SELECT * FROM Employee e1
+WHERE salary > (SELECT AVG(salary) FROM Employee e2 
+                WHERE e1.department_id = e2.department_id);
+
+-- 11. Employees with latest performance rating
+SELECT e.first_name, e.last_name, p.rating
+FROM Employee e
+JOIN Performance p ON e.emp_id = p.emp_id
+WHERE p.review_date = (SELECT MAX(review_date) FROM Performance p2 
+                       WHERE p2.emp_id = e.emp_id);
+
+-- 12. Top 3 highest budget projects
+SELECT * FROM Project
+ORDER BY budget DESC
+LIMIT 3;
+
+-- 13. Departments with average salary > 50000
+SELECT department_id, AVG(salary) AS avg_salary
+FROM Employee
+GROUP BY department_id
+HAVING AVG(salary) > 50000;
+
+-- 14. Employees with number of projects hours > 10
+SELECT e.first_name, e.last_name, COUNT(*) AS projects_count
+FROM Employee e
+JOIN Employee_Project ep ON e.emp_id = ep.emp_id
+WHERE ep.hours_worked > 10
+GROUP BY e.emp_id;
+
+-- 15. Projects with no employees assigned
+SELECT * FROM Project p
+WHERE p.project_id NOT IN (SELECT project_id FROM Employee_Project);
+
+-- 16. Employees with salary higher than their manager
+SELECT e.first_name, e.last_name, e.salary
+FROM Employee e
+JOIN Department d ON e.department_id = d.department_id
+JOIN Employee m ON d.manager_id = m.emp_id
+WHERE e.salary > m.salary;
+
+-- 17. Departments and employee count
+SELECT d.department_name, COUNT(e.emp_id) AS employee_count
+FROM Department d
+LEFT JOIN Employee e ON d.department_id = e.department_id
+GROUP BY d.department_name;
+
+-- 18. Employees working on projects budget > 100000
+SELECT e.first_name, e.last_name, p.project_name
+FROM Employee e
+JOIN Employee_Project ep ON e.emp_id = ep.emp_id
+JOIN Project p ON ep.project_id = p.project_id
+WHERE p.budget > 100000;
+
+-- 19. Average performance rating per department
+SELECT d.department_name, AVG(p.rating) AS avg_rating
+FROM Department d
+JOIN Employee e ON d.department_id = e.department_id
+JOIN Performance p ON e.emp_id = p.emp_id
+GROUP BY d.department_name;
+
+-- 20. Employees with more than 2 reviews rating < 5
+SELECT emp_id, COUNT(*) AS low_rating_count
+FROM Performance
+WHERE rating < 5
+GROUP BY emp_id
+HAVING low_rating_count > 2;
+
+-- ==========================================
+-- END OF FILE
+-- ==========================================
